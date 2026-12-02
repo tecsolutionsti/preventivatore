@@ -4241,15 +4241,14 @@ function candidatiIA(v){
   const P = prezzario, visti = new Set(), out = [], perTitolo = new Map(), max = voceComplessa(v) ? IA_CAND_COMPLESSA : IA_CAND_MAX;
   const add = (i, forza) => { if(i==null || visti.has(i) || out.length>=max) return; const p = P.voce(i); if(p[2]==="%") return;
     const t = String(p[5]||""), k = perTitolo.get(t)||0; if(k>=4 && !forza) return;     // al massimo 4 varianti della stessa voce: più scelta per l'IA
-    if(estraneoIA(i, qnIA)) return;                              // capitoli estranei (segnaletica, impalcati, serramenti…) se la voce non li cita
     perTitolo.set(t, k+1); visti.add(i); out.push(i); };
-  const q = v.query || v.desc, qnIA = norm(v.desc);
-  cercaIA(q, v.um, 2).forEach(c=>fratelli(c.i).slice(0,8).forEach(i=>add(i, true)));     // serie della voce più vicina: varianti ed estrapolazione
   (v.candidati||[]).forEach(c=>{ if(c.tipo!=="memoria") add(c.i, true); });
+  const q = v.query || v.desc;
   cercaListino(q, v.um, 3).forEach(c=>add(c.i, true));          // listino interno: sola posa, assistenze, piccoli lavori
+  cercaN(q, v.um, 2, 0.05).forEach(c=>fratelli(c.i).slice(0,8).forEach(i=>add(i, true)));   // serie della voce più vicina: varianti ed estrapolazione
   cercaListino(q, "", 2).forEach(c=>add(c.i, true));
-  cercaIA(q, v.um, 40).forEach(c=>add(c.i));                    // ricerca per l'IA: lavorazione prima del materiale
-  cercaIA(q, "", 20).forEach(c=>add(c.i));
+  cercaN(q, v.um, 40, 0).forEach(c=>add(c.i));
+  cercaN(q, "", 20, 0).forEach(c=>add(c.i));
   if(RX_DEMO.test(norm(q))){     // demolizioni: servono anche trasporto e conferimento per un'eventuale unione
     cercaN("carico trasporto discarica materiali di risulta", "", 2, 0.02).forEach(c=>add(c.i, true));
     cercaN("conferimento discarica rifiuti inerti demolizione", "", 2, 0.02).forEach(c=>add(c.i, true));
@@ -4903,7 +4902,7 @@ PROCEDURA: per ogni voce applica i passi in ordine e fermati al primo che vale.
 2. Un candidato fa la stessa lavorazione ma cambia un dettaglio che la voce SCRIVE (classe, formato, finitura, diametro superiore più vicino) → "simile"; nel motivo scrivi cosa cambia.
 3. La scelta tra candidati della stessa voce dipende da una misura o da un dato che la voce NON scrive (spessore, dimensione, diametro, classe, profondità, taglia) → "da_confermare" con "variante": 2-12 opzioni prese dai candidati, una per misura. Non scegliere tu.
 4. Nessun candidato da solo copre la lavorazione, ma più candidati insieme sì (es. scavo + calcestruzzo + armatura + casseforme + griglia) → "unione" con 1-5 "componenti". Ogni dato di progetto che manca (dimensioni, spessori, numero di pezzi) è una voce di "domande" e lo usi nelle q con il suo id.
-5. La voce chiede una taglia (abitanti equivalenti, litri, potenza, diametro) più grande della massima di una serie di candidati → "unione" con la componente "<codice della taglia massima>~EXT", "taglia" = la taglia richiesta nella STESSA unità della serie, q "1". Se la serie è in un'altra unità (es. litri, la voce in abitanti equivalenti), converti con un coefficiente tecnico standard scritto in "come". Il prezzo lo calcola la pagina dalla serie. Se la taglia sta dentro la serie, usa la variante giusta.
+5. La voce chiede una taglia (abitanti equivalenti, litri, potenza, diametro) più grande della massima di una serie di candidati → "unione" con la componente "<codice della taglia massima>~EXT", "taglia" = la taglia richiesta, q "1". Il prezzo lo calcola la pagina dalla serie. Aggiungi altre componenti solo se servono.
 6. Nessun candidato, nemmeno sommato ad altri, riguarda la lavorazione principale → "assente".
 
 REGOLE
@@ -4990,9 +4989,9 @@ function promemoriaAbbina(ns){
 - Taglia oltre la serie → componente "<codice>~EXT" con "taglia".`;
 }
 function richiestaGemini(blocco, secondo){
-  const testa = secondo ? `SECONDO PASSAGGIO. Per queste voci la prima risposta non ha trovato una voce unica. La pagina ha cercato nel prezzario i candidati di ogni lavorazione e li ha raggruppati sotto la voce, tra parentesi quadre. Componi ogni voce come "unione" (passo 4) prendendo una componente dai gruppi che servono, o con "~EXT" (passo 5) se c'è una serie con taglie. Rispondi "assente" solo se nessun gruppo contiene la lavorazione principale.\n\n` : "";
+  const testa = secondo ? `SECONDO PASSAGGIO. Per queste voci la prima risposta è stata "assente". La pagina ha cercato nel prezzario i candidati di ogni lavorazione e li ha raggruppati sotto la voce. Componi ogni voce come "unione" (passo 4) o con "~EXT" (passo 5). Rispondi "assente" solo se nessun gruppo contiene la lavorazione principale.\n\n` : "";
   return {sistema: sistemaAbbina(), testo: testa + "VOCI DA ABBINARE\n\n" + blocco.map(x=>x.testo).join("\n\n") + "\n\n" + promemoriaAbbina(blocco.map(x=>x.n)),
-    schema: SCHEMA_ABBINA, thinking: secondo ? "high" : "medium"};     // medium: più veloce sul passaggio principale; high per comporre le unioni
+    schema: SCHEMA_ABBINA, thinking:"high"};
 }
 
 /* ---------- risposta Gemini → formato interno (quello di validaIA) ---------- */
@@ -5026,28 +5025,6 @@ function normProposta(o){
   const p = {...o};
   if(Array.isArray(p.domande)) p.domande = p.domande.map(d=>d && typeof d==="object" ? {...d, valore: d.valore==null || d.valore==="" ? null : d.valore, obbligatoria: d.valore==null || d.valore==="" ? true : !!d.obbligatoria} : d);
   return p;
-}
-
-/* ---------- ricerca nel prezzario per l'IA: lavorazione prima del materiale, capitoli estranei esclusi ----------
-   Solo per i candidati da mandare all'IA: cercaN (abbinamento senza IA, totali) resta com'è. */
-const RX_GENERICI_IA = /\b(polietilen\w*|polipropilen\w*|acciai\w*|allumini\w*|pvc|legno|plastic\w*|zincat\w*|inox|ghisa|rame|vetro|resina|fornitura|posa|opera|realizzazione|completa?|compreso)\b/g;
-const RX_ESTRANEI_IA = /segnaletic|stradal|ostacol|impalcat|serrament|finestratur|ormegg|navigaz|pali da|ferrovi|micropal|portacavi|cavo dati|illuminazione pubblica/;
-function estraneoIA(i, qn){
-  if(!prezzario || i==null || i>=prezzario.N) return false;
-  const p = prezzario.voce(i), m = norm(`${p[5]||""} ${p[4]||""}`).match(RX_ESTRANEI_IA);
-  return !!m && !qn.includes(m[0]);
-}
-function cercaIA(q, um, quanti){
-  if(!prezzario) return [];
-  const qn = norm(q), q2 = qn.replace(RX_GENERICI_IA, " ").replace(/\s+/g," ").trim(), sc = new Map();
-  const somma = (lista, w) => lista.forEach(r=>sc.set(r.i, Math.max(sc.get(r.i)||0, r.score*w)));
-  if(q2 && q2!==qn) somma(cercaN(q2, um, 40, 0), 1);
-  somma(cercaN(q, um, 40, 0), q2 && q2!==qn ? 0.7 : 1);
-  // radici rare (es. «imhoff», «degrass»): ricerca per sottostringa nel testo delle voci
-  const T = testiPz(prezzario), radici = [...new Set(q2.split(" ").filter(w=>w.length>=5 && !STOP.has(w)).map(w=>w.slice(0,6)))].slice(0,4);
-  radici.forEach(r=>{ let n = 0; for(let i=0;i<prezzario.N && n<6;i++){ if(T[i].includes(r)){ n++; sc.set(i, Math.max(sc.get(i)||0, 0.5)); } } });
-  return [...sc.entries()].filter(([i])=>!estraneoIA(i, qn) && prezzario.voce(i)[2]!=="%").map(([i, score])=>({i, score, tipo:"simile"}))
-    .sort((a,b)=>b.score-a.score).slice(0, quanti);
 }
 
 /* ---------- serie della stessa voce (stesso titolo) ---------- */
@@ -5095,11 +5072,17 @@ function controlloMisure(x, r){
 }
 
 /* ---------- secondo passaggio: ✗ con lavorazioni separate → unione, con candidati cercati dalla pagina per ogni lavorazione ---------- */
-const RX_DESC_COMPOSTA = /complet[oaie] d|compres[oaie]|inclus[oaie]|\bin c\.?\s?a\.?(?=\s|$|[,;])|cemento armato/i;
+const RX_COMPOSTA = /separat|richied|compost|più voci|piu voci|voce unica|singola voce|component|scompo|insieme|taglia|fuori|oltre|abitanti|capacit|non (?:c'è|esiste|presente)/i;
 function daComporre(x){
   const v = x.v, m = v.memIA;
-  if(!(v.iaLive && v.iaLive.stato==="ok" && m && m.live) || isACorpo(v.um) || !prev.includes(v) || v.variante) return false;
-  return m.esito==="✗" || (m.esito==="≈" && RX_DESC_COMPOSTA.test(String(v.desc||"")));
+  if(!(v.iaLive && v.iaLive.stato==="ok" && m && m.live && m.esito==="✗") || isACorpo(v.um) || !prev.includes(v)) return false;
+  return RX_COMPOSTA.test(m.motivo||"") || (String(m.motivo||"").match(/,/g)||[]).length>=1;
+}
+function lavorazioniDa(v){
+  const pezzi = s => String(s||"").replace(/\([^)]*\)/g," ").split(/[,;:+]|\s(?:e|ed|con|più|oltre a)\s|\bcompres[oaie]\b|\bcomplet[oaie] di\b/i)
+    .map(t=>t.replace(/\b(richiede|richiedono|servono|serve|separat\w*|voci?|voce unica|nessuna|del prezzario|nel prezzario|non c'è|necessari\w*|a parte|fornitura|posa in opera|realizzazione|per)\b/gi," ").replace(/\s+/g," ").trim())
+    .filter(t=>t.length>=3 && t.length<=60 && /[a-zà-ù]{3}/i.test(t));
+  return [...new Set([...pezzi(v.memIA && v.memIA.motivo), ...pezzi(v.desc)])].slice(0,7);
 }
 /* lavorazioni elementari tipiche: parole del computo o della risposta → ricerca mirata nel prezzario (fatta dalla pagina, non dall'IA) */
 const DIZ_LAVORAZIONI = [
@@ -5119,67 +5102,29 @@ const DIZ_LAVORAZIONI = [
   [/massett|sottofond/i, "massetto", ["massetto sabbia e cemento"]],
   [/demoli|rimozion/i, "demolizione", ["demolizione"]]
 ];
-/* scomposizione: Gemini (ragionamento basso) elenca le lavorazioni elementari e le parole con cui cercarle nel prezzario */
-const SCHEMA_SCOMPONI = {type:"array", items:{type:"object", properties:{
-  n:{type:"integer"},
-  lavorazioni:{type:"array", description:"2-6 lavorazioni elementari", items:{type:"object", properties:{
-    nome:{type:"string", description:"es. scavo, calcestruzzo pareti, griglia"},
-    ricerche:{type:"array", description:"2-4 chiavi di ricerca brevi nel linguaggio dei prezzari", items:{type:"string"}}}, required:["nome","ricerche"]}},
-  taglia:{type:["object","null"], properties:{valore:{type:"number"}, um:{type:"string"}}, required:["valore","um"]}
-}, required:["n","lavorazioni"]}};
-function richiestaScomponi(xs){
-  return {thinking:"low", schema:SCHEMA_SCOMPONI,
-    sistema:`Scomponi ogni voce di computo edile in 2-6 lavorazioni elementari, come compaiono nei prezzari regionali italiani.
-REGOLE
-1. Per ogni lavorazione dai 2-4 chiavi di ricerca brevi (1-4 parole): prima il sostantivo tecnico, poi il materiale. Aggiungi i sinonimi tecnici dei prezzari.
-2. Se la voce è un prodotto con una taglia (abitanti equivalenti, litri, kW, diametro), riportala in "taglia" e cerca anche i prodotti equivalenti in serie (es. degrassatore → fossa Imhoff, vasca prefabbricata).
-3. MAI codici, MAI prezzi.
-ESEMPI
-Voce: n=5 | cad | Realizzazione di bocca di lupo in c.a. per finestra seminterrato, completa di griglia
-Output: {"n":5,"lavorazioni":[{"nome":"scavo","ricerche":["scavo a sezione obbligata","scavo a macchina"]},{"nome":"calcestruzzo","ricerche":["conglomerato cementizio","calcestruzzo per opere in elevazione"]},{"nome":"acciaio per c.a.","ricerche":["acciaio in barre B450C","armatura"]},{"nome":"casseforme","ricerche":["casseforme","casseri"]},{"nome":"griglia","ricerche":["grigliato elettroforgiato","griglia carrabile"]}],"taglia":null}
-Voce: n=6 | cad | Fornitura e posa degrassatore in polietilene per 12 abitanti equivalenti
-Output: {"n":6,"lavorazioni":[{"nome":"degrassatore","ricerche":["degrassatore","separatore grassi","fossa imhoff","vasca prefabbricata"]},{"nome":"scavo","ricerche":["scavo a sezione obbligata"]},{"nome":"rinfianco","ricerche":["rinfianco sabbia","letto di posa"]},{"nome":"pozzetto","ricerche":["pozzetto prefabbricato","chiusino"]}],"taglia":{"valore":12,"um":"abitanti equivalenti"}}`,
-    testo:`VOCI\n\n${xs.map(x=>`n=${x.n} | ${x.v.um||"—"} | ${String(x.v.desc||"").replace(/\s+/g," ").trim().slice(0,600)}`).join("\n")}\n\nPROMEMORIA: una risposta per ogni n (${xs.map(x=>x.n).join(", ")}); chiavi di ricerca brevi con il sostantivo tecnico; MAI codici né prezzi.`};
-}
-function candidatiComposti(v, scomp){
-  const visti = new Set(), tutti = [], gruppi = [], qn = norm(v.desc);
-  const add = (g, i) => { if(i==null || visti.has(i) || tutti.length>=IA_CAND_SECONDO) return; const p = prezzario.voce(i); if(p[2]==="%" || estraneoIA(i, qn)) return; visti.add(i); tutti.push(i); g.cand.push(i); };
-  const g0 = {nome:"voce intera", cand:[]}; cercaIA(v.query||v.desc, v.um, 6).forEach(c=>add(g0, c.i)); if(g0.cand.length) gruppi.push(g0);
-  const nomi = new Set();
-  // 1) lavorazioni indicate da Gemini, cercate dalla pagina (con la serie completa della voce migliore: varianti ed estrapolazione)
-  (scomp && Array.isArray(scomp.lavorazioni) ? scomp.lavorazioni : []).slice(0,6).forEach(l=>{
-    const g = {nome:String(l.nome||"lavorazione").slice(0,40), cand:[]}, ric = Array.isArray(l.ricerche) ? l.ricerche.slice(0,4).map(String) : [];
-    ric.forEach(q=>{ const r = cercaIA(q, "", 3); if(r[0]) fratelli(r[0].i).slice(0,6).forEach(i=>add(g, i)); r.forEach(c=>add(g, c.i)); });   // serie completa della voce migliore di ogni ricerca
-    ric.slice(0,1).forEach(q=>cercaListino(q, "", 1).forEach(c=>add(g, c.i)));
-    if(g.cand.length){ gruppi.push(g); nomi.add(norm(g.nome)); }
-  });
-  // 2) dizionario della pagina (riserva se la scomposizione manca o è povera)
+function candidatiComposti(v){
+  const visti = new Set(), tutti = [], gruppi = [];
+  const add = (g, i) => { if(i==null || visti.has(i) || tutti.length>=IA_CAND_SECONDO) return; const p = prezzario.voce(i); if(p[2]==="%") return; visti.add(i); tutti.push(i); g.cand.push(i); };
+  const g0 = {nome:"voce intera", cand:[]}; candidatiIA(v).slice(0,8).forEach(i=>add(g0, i));
+  // serie complete delle voci più vicine (per variante ed estrapolazione)
+  cercaN(v.query||v.desc, v.um, 2, 0.05).forEach(c=>fratelli(c.i).slice(0,10).forEach(i=>add(g0, i)));
+  gruppi.push(g0);
   const testo = `${v.desc||""} ${v.memIA && v.memIA.motivo || ""}`;
-  DIZ_LAVORAZIONI.forEach(([rx, nome, query])=>{ if(!rx.test(testo) || nomi.has(norm(nome))) return; const g = {nome, cand:[]};
-    query.forEach((q, k)=>{ const r = cercaIA(q, "", 4); if(k===0 && r[0]) fratelli(r[0].i).slice(0,6).forEach(i=>add(g, i)); r.forEach(c=>add(g, c.i)); }); if(g.cand.length) gruppi.push(g); });
+  DIZ_LAVORAZIONI.forEach(([rx, nome, query])=>{ if(!rx.test(testo)) return; const g = {nome, cand:[]};
+    query.forEach(q=>cercaN(q, "", 4, 0.02).forEach(c=>add(g, c.i))); if(g.cand.length) gruppi.push(g); });
+  lavorazioniDa(v).forEach(t=>{ if(tutti.length>=IA_CAND_SECONDO-4 || DIZ_LAVORAZIONI.some(([rx])=>rx.test(t))) return; const g = {nome:t, cand:[]}; cercaN(t, "", 4, 0.05).forEach(c=>add(g, c.i)); cercaListino(t, "", 1).forEach(c=>add(g, c.i)); if(g.cand.length) gruppi.push(g); });
   return {tutti, gruppi};
 }
 function testoVoceComposta(y){
   const v = y.v; let d = String(v.desc||"").replace(/\s+/g," ").trim(); if(d.length>IA_DESC_MAX) d = d.slice(0,IA_DESC_MAX) + "…";
   return `### Voce n=${y.n}\nU.M. del computo: ${v.um || "non indicata"}\nCodice nel computo: ${v.codice || "—"}\nDescrizione: ${d}\n`
-    + `Quantità totale: ${fmtNum(qtaVoce(v))} ${v.um||""}\nPrima risposta: ${y.esitoPrima==="≈" ? "simile" : "assente"} – ${String(y.motivoPrima||"").slice(0,200)}\n${y.taglia ? `Taglia richiesta: ${y.taglia.valore} ${y.taglia.um}\n` : ""}`
+    + `Quantità totale: ${fmtNum(qtaVoce(v))} ${v.um||""}\nPrima risposta: assente – ${String(y.motivoPrima||"").slice(0,200)}\n`
     + `Candidati per lavorazione (codice | U.M. | prezzo | descrizione):\n` + y.gruppi.map(g=>`[${g.nome}]\n${g.cand.map(testoCand).join("\n")}`).join("\n");
 }
 const attesaIA = t => { const el = $("ia-conta"); if(el && iaLive.attivo) el.textContent = t || "Le voci abbinate compaiono già nel preventivo."; };
 async function secondoPassaggio(lista, st){
   const da = lista.filter(daComporre).slice(0, IA_MAX_SECONDO); if(!da.length) return;
-  // 1) scomposizione in lavorazioni (una chiamata leggera per tutte le voci)
-  let scomp = [];
-  $("ia-frase").textContent = `Secondo passaggio: scompongo ${da.length===1 ? "la voce" : "le voci"} ${da.map(x=>x.n).join(", ")} in lavorazioni…`;
-  { const ctl = new AbortController(); iaLive.ctl.add(ctl);
-    try{ const r = await sampleFn.json(richiestaScomponi(da), {signal:ctl.signal, onAttesa:attesaIA}); scomp = Array.isArray(r) ? r : []; }
-    catch(e){ const c = e && e.code; if(c==="cancelled"){ iaLive.fermato = true; return; } if(c && !["invalid_json","upstream_error","refused"].includes(c)){ st.errore = st.errore || c; return; } }
-    finally{ iaLive.ctl.delete(ctl); } }
-  if(iaLive.fermato) return;
-  // 2) la pagina cerca i candidati per ogni lavorazione; 3) Gemini compone l'unione
-  const xs = da.map(x=>{ const sc = scomp.find(o=>o && Number(o.n)===x.n); const g = candidatiComposti(x.v, sc);
-    const y = {n:x.n, v:x.v, cand:g.tutti, gruppi:g.gruppi, motivoPrima:x.v.memIA.motivo, esitoPrima:x.v.memIA.esito, taglia: sc && sc.taglia && isFinite(Number(sc.taglia.valore)) ? sc.taglia : null};
-    y.testo = testoVoceComposta(y); return y; });
+  const xs = da.map(x=>{ const g = candidatiComposti(x.v); const y = {n:x.n, v:x.v, cand:g.tutti, gruppi:g.gruppi, motivoPrima:x.v.memIA.motivo}; y.testo = testoVoceComposta(y); return y; });
   for(let k=0; k<xs.length && !iaLive.fermato && !st.errore; k+=IA_BLOCCO_SECONDO){
     const blocco = xs.slice(k, k+IA_BLOCCO_SECONDO);
     $("ia-frase").textContent = `Secondo passaggio: compongo ${blocco.length===1 ? "la voce" : "le voci"} ${blocco.map(x=>x.n).join(", ")} come unione di voci…`;
@@ -5188,8 +5133,7 @@ async function secondoPassaggio(lista, st){
       const ris = await sampleFn.json(richiestaGemini(blocco, true), {signal:ctl.signal, onAttesa:attesaIA});
       const arr = Array.isArray(ris) ? ris : (ris && Array.isArray(ris.voci) ? ris.voci : []);
       blocco.forEach(x=>{ if(!prev.includes(x.v)) return; const o = arr.find(o=>o && Number(o.n)===x.n); const r = o ? controlloMisure(x, validaIA(daGemini(o), x)) : null;
-        // ✗ → qualunque risposta valida non ✗; ≈ su voce composta → solo se diventa un'unione
-        if(r && r.esito!=="✗" && (x.esitoPrima==="✗" || r.esito==="U")){ applicaIA(x.v, r); x.v.iaLive.passaggio2 = true; st.composte = (st.composte||0)+1; ridisegnaVoce(x.v); } });
+        if(r && r.esito!=="✗"){ applicaIA(x.v, r); x.v.iaLive.passaggio2 = true; st.composte = (st.composte||0)+1; ridisegnaVoce(x.v); } });
     }catch(e){ const c = e && e.code;
       if(c==="cancelled"){ iaLive.fermato = true; break; }
       if(c && !["invalid_json","upstream_error","refused"].includes(c)){ st.errore = st.errore || c; break; } }
