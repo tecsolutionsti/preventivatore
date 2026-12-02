@@ -510,6 +510,20 @@
   .vid-titolo{display:block;padding:10px 12px 12px;font-weight:600;font-size:15px;line-height:1.35}
   @media (max-width:480px){.vid-box{padding:18px 16px 16px}.vid-box h2{font-size:19px}.btn-video .vid-lungo{display:none}}
   @media (min-width:481px){.btn-video .vid-corto{display:none}}
+  .pdf-quota{font-size:13.5px;color:var(--soft);font-weight:600}
+  .pdf-quota.finiti{color:#9A3D00}
+  .excel-pro{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px}
+  .excel-pro small{font-size:12px;color:var(--soft)}
+  .btn.btn-bloccato{opacity:.6;background:#F2F4F7;border-color:#C9D1DC;color:#5B6878;cursor:pointer}
+  .btn.btn-bloccato:hover{opacity:.8}
+  .lim-overlay{position:fixed;inset:0;z-index:1250;background:rgba(13,45,94,.55);display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
+  .lim-overlay.aperto{display:flex}
+  .lim-overlay.in-iframe{position:absolute;bottom:auto;min-height:100%;align-items:flex-start}
+  .lim-box{position:relative;background:#fff;border-radius:16px;width:min(520px,100%);box-sizing:border-box;padding:24px 22px 20px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+  .lim-box h2{margin:0 48px 8px 0;font-size:21px;color:var(--blu-scuro)}
+  .lim-box p{margin:0 0 16px;font-size:15.5px;line-height:1.5;color:var(--testo)}
+  .lim-azioni{display:flex;flex-wrap:wrap;gap:10px}
+  .lim-chiudi{position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:50%;border:0;background:var(--blu);color:#fff;font-size:22px;line-height:1;cursor:pointer}
 </style>
 </head>
 <body>
@@ -536,7 +550,7 @@
     <span class="occhiello-ia">Demo gratuita: abbina le voci e impara dalle tue conferme</span>
     <h1>Prepara il preventivo in pochi minuti</h1>
     <p>Carica il computo in Excel o in PDF e scegli il prezzario: Veneto, Lombardia, Friuli Venezia Giulia, Piemonte, Emilia-Romagna, Trento o Bolzano. La demo abbina ogni voce al prezzario, anche quando è scritta in modo diverso, e si ricorda le voci che confermi.</p>
-    <p>Puoi anche partire da zero: scegli le voci dal prezzario oppure richiama le tue fasi già pronte, come «Casa completa». Inserisci le misure, decidi i prezzi e scarica il preventivo in PDF o in Excel. Il file che carichi resta sul tuo computer.</p>
+    <p>Puoi anche partire da zero: scegli le voci dal prezzario oppure richiama le tue fasi già pronte, come «Casa completa». Inserisci le misure, decidi i prezzi e scarica il preventivo. In questa demo il preventivo si scarica in PDF; nella versione a pagamento anche in Excel. Il file che carichi resta sul tuo computer.</p>
     <p>La demo legge i file Excel e i PDF con testo, come quelli che escono da PriMus. Le scansioni e i formati particolari li legge l'intelligenza artificiale della versione completa di ReporTech. Il tuo computo non si carica? <button type="button" class="btn-link apri-invio" data-da="intro" style="font-size:inherit;padding:0">Mandacelo e lo importiamo noi</button>.</p>
     <details class="guida" id="guida-ia">
       <summary>Come funziona: l'IA, la chat e le pillole</summary>
@@ -559,7 +573,7 @@
         <li>Usa i dati del tuo cliente, della tua commessa e del tuo cantiere, non informazioni prese altrove.</li>
         <li>Non inventa: se una voce non c'è, te lo dice e la decisione resta a te.</li>
         <li>Impara dalle tue conferme e dai tuoi prezzi, quindi più la usi e più diventa precisa per la tua impresa.</li>
-        <li>Non ti restituisce un testo da ricopiare ma il preventivo in PDF ed Excel. Quando è approvato diventa il cantiere, con ore, materiali e rapportini.</li>
+        <li>Non ti restituisce un testo da ricopiare ma il preventivo in PDF (nella versione a pagamento anche in Excel). Quando è approvato diventa il cantiere, con ore, materiali e rapportini.</li>
       </ul>
     </details>
   </section>
@@ -747,15 +761,28 @@
         <div><label for="int-oggetto">Lavori / cantiere</label><input type="text" id="int-oggetto" placeholder="Es. Nuova abitazione, via Roma 12"></div>
       </div>
       <label for="note-gen" style="margin-top:14px">Note al preventivo</label>
-      <textarea id="note-gen" rows="3" placeholder="Condizioni, tempi, esclusioni… compaiono in fondo al PDF e all'Excel"></textarea>
+      <textarea id="note-gen" rows="3" placeholder="Condizioni, tempi, esclusioni… compaiono in fondo al PDF"></textarea>
       <div class="azioni">
         <button class="btn btn-pieno" id="btn-pdf">Scarica il preventivo in PDF</button>
-        <button class="btn btn-contorno" id="btn-export">Scarica in Excel</button>
+        <span class="pdf-quota" id="pdf-quota" role="status"></span>
+        <span class="excel-pro"><button type="button" class="btn btn-contorno btn-bloccato" id="btn-excel-pro" aria-haspopup="dialog" aria-describedby="excel-pro-nota"><span aria-hidden="true">🔒</span> Scarica in Excel</button>
+          <small id="excel-pro-nota">Disponibile nella versione a pagamento di ReporTech</small></span>
         <button class="btn btn-contorno btn-mini" id="btn-modello-prev">Salva come modello</button>
         <button class="btn-link rosso" id="btn-svuota">Svuota il preventivo</button>
         <span class="stato" id="stato-export" style="margin:0"></span>
       </div>
 
+<div class="lim-overlay" id="lim-overlay" role="dialog" aria-modal="true" aria-labelledby="lim-titolo">
+  <div class="lim-box">
+    <button type="button" class="lim-chiudi" id="lim-chiudi" aria-label="Chiudi">×</button>
+    <h2 id="lim-titolo">Preventivi dimostrativi esauriti</h2>
+    <p id="lim-testo">Hai usato i 3 preventivi dimostrativi. Per continuare a preparare preventivi con l'IA, attiva ReporTech.</p>
+    <div class="lim-azioni">
+      <a class="btn btn-wa link-wa" data-da="limite-pdf" target="_blank" rel="noopener" href="https://wa.me/393939247176">Scrivici su WhatsApp</a>
+      <button type="button" class="btn btn-pieno apri-invio" data-da="limite-pdf">Mandaci un tuo computo</button>
+    </div>
+  </div>
+</div>
       <!-- email prima del download -->
       <div class="form-box gate nascosto" id="gate" role="region" aria-labelledby="gate-titolo">
         <h3 id="gate-titolo">Dove ti mandiamo il preventivo?</h3>
@@ -3390,16 +3417,61 @@ function uscita(){ if(uscitaInviata) return; uscitaInviata = true; visita(); tra
 document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="hidden") uscita(); });
 window.addEventListener("pagehide", uscita);
 
+/* ================= LIMITE DI 3 PDF DIMOSTRATIVI PER BROWSER =================
+   Contatore in localStorage e, in copia, in un cookie (si usa il valore più alto): contano solo i PDF generati. */
+const PDF_MAX = 3, PDF_K = "rt_ux_pref_c7";
+function pdfLeggi(){
+  const dec = x => { try{ const o = JSON.parse(atob(String(x||""))); return Number.isInteger(o && o.c) && o.c>=0 ? o.c : 0; }catch(e){ return 0; } };
+  let a = 0, b = 0;
+  try{ a = dec(localStorage.getItem(PDF_K)); }catch(e){}
+  try{ const m = document.cookie.match(new RegExp("(?:^|; )" + PDF_K + "=([^;]*)")); if(m) b = dec(decodeURIComponent(m[1])); }catch(e){}
+  return Math.max(a, b);
+}
+function pdfScrivi(n){
+  const x = btoa(JSON.stringify({c:n, t:Date.now()%100000}));
+  try{ localStorage.setItem(PDF_K, x); }catch(e){}
+  try{ document.cookie = `${PDF_K}=${encodeURIComponent(x)}; max-age=${60*60*24*730}; path=/; SameSite=Lax${location.protocol==="https:" ? "; Secure" : ""}`; }catch(e){}
+}
+const pdfRestanti = () => Math.max(0, PDF_MAX - pdfLeggi());
+function aggiornaQuotaPdf(){
+  const el = $("pdf-quota"); if(!el) return;
+  const r = pdfRestanti();
+  el.textContent = r ? `Ti restano ${r} preventivi PDF dimostrativi su ${PDF_MAX}` : `Hai usato i ${PDF_MAX} preventivi PDF dimostrativi`;
+  el.classList.toggle("finiti", !r);
+}
+const INVITI = {
+  pdf:{t:"Preventivi dimostrativi esauriti", p:"Hai usato i 3 preventivi dimostrativi. Per continuare a preparare preventivi con l'IA, attiva ReporTech."},
+  excel:{t:"Excel nella versione completa", p:"Nella versione a pagamento di ReporTech il preventivo si scarica anche in Excel, pronto da modificare. In questa demo il preventivo si scarica in PDF."}
+};
+function apriLimitePdf(tipo){
+  const ov = $("lim-overlay"), x = INVITI[tipo==="excel" ? "excel" : "pdf"];
+  $("lim-titolo").textContent = x.t; $("lim-testo").textContent = x.p;
+  const inIframe = (()=>{ try{ return window.self !== window.top; }catch(e){ return true; } })();
+  ov.classList.toggle("in-iframe", inIframe);
+  if(inIframe){ const r = $("btn-pdf").getBoundingClientRect(); ov.style.paddingTop = Math.max(16, r.top + window.scrollY - 220) + "px"; } else ov.style.paddingTop = "";
+  ov.classList.add("aperto"); $("lim-chiudi").focus({preventScroll:true});
+  traccia(tipo==="excel" ? "excel_bloccato_click" : "limite_pdf_raggiunto", {voci:prev.length});
+}
+// pulsante «Scarica in Excel» bloccato: solo un invito, nessun file
+$("btn-excel-pro").addEventListener("click", ()=>apriLimitePdf("excel"));
+function chiudiLimitePdf(){ $("lim-overlay").classList.remove("aperto"); }
+$("lim-chiudi").addEventListener("click", chiudiLimitePdf);
+$("lim-overlay").addEventListener("click", e=>{ if(e.target.id==="lim-overlay" || e.target.closest(".apri-invio")) chiudiLimitePdf(); });
+document.addEventListener("keydown", e=>{ if(e.key==="Escape" && $("lim-overlay").classList.contains("aperto")) chiudiLimitePdf(); });
+aggiornaQuotaPdf();
+
 /* ================= EMAIL PRIMA DEL DOWNLOAD ================= */
 let downloadInAttesa = null;
 function conEmail(tipo){
   const st = $("stato-export");
   if(!prev.length){ st.className="stato err"; st.textContent="Il preventivo è vuoto."; return; }
+  if(!pdfRestanti()){ aggiornaQuotaPdf(); apriLimitePdf(); return; }
+  aggiornaQuotaPdf();
   const em = emailNota();
   if(em){ scarica(tipo); return; }
   const giaAperto = downloadInAttesa && !$("gate").classList.contains("nascosto");
   downloadInAttesa = tipo;
-  $("gate-ok").textContent = tipo==="pdf" ? "Scarica il PDF" : "Scarica l'Excel";
+  $("gate-ok").textContent = "Scarica il PDF";
   $("gate-stato").textContent = ""; $("gate-stato").className = "stato";
   $("gate").classList.remove("nascosto");
   $("gate").scrollIntoView({behavior:"smooth", block:"center"});
@@ -3407,11 +3479,10 @@ function conEmail(tipo){
   if(!giaAperto) traccia("richiesta_email", {tipo});
 }
 function scarica(tipo){
-  const ok = tipo==="pdf" ? scaricaPdf() : scaricaExcel();
+  const ok = scaricaPdf();
   if(ok) traccia("download_"+tipo, {voci:prev.length, totale:totaleCorrente()});
 }
 $("btn-pdf").addEventListener("click", ()=>conEmail("pdf"));
-$("btn-export").addEventListener("click", ()=>conEmail("excel"));
 $("gate-form").addEventListener("submit", e=>{
   e.preventDefault();
   if(!downloadInAttesa) return;
@@ -3428,7 +3499,7 @@ $("gate-form").addEventListener("submit", e=>{
     scarica(tipo);
   }else{
     // compilato dal robot: nessun invio, il file parte lo stesso
-    tipo==="pdf" ? scaricaPdf() : scaricaExcel();
+    scaricaPdf();
   }
 });
 $("gate-annulla").addEventListener("click", ()=>{ downloadInAttesa = null; $("gate").classList.add("nascosto"); traccia("email_rifiutata"); $("btn-pdf").focus({preventScroll:true}); });
@@ -3767,6 +3838,7 @@ const numPdf = s => { const n = numero(s); return isFinite(n) ? n.toLocaleString
 function scaricaPdf(){
   const st = $("stato-export");
   if(!prev.length){ st.className="stato err"; st.textContent="Il preventivo è vuoto."; return false; }
+  if(!pdfRestanti()){ aggiornaQuotaPdf(); apriLimitePdf(); return false; }      // anche se chiamata direttamente
   if(!window.jspdf){ st.className="stato err"; st.textContent="Non riesco a creare il PDF. Ricarica la pagina e riprova."; return false; }
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({unit:"mm", format:"a4", orientation:"landscape"});
@@ -3858,47 +3930,26 @@ function scaricaPdf(){
     doc.setFont("helvetica","normal"); doc.setTextColor(...grigio);
     doc.text(`${CONTATTI.sito}  ·  ${CONTATTI.email}  ·  ${CONTATTI.telefoni.join("  ·  ")}  ·  ${CONTATTI.azienda}`, M, H-6.5);
     doc.text(`Pagina ${i} di ${np}`, W-M, H-6.5, {align:"right"});
+    // riga dimostrativa nel piè di pagina
+    doc.setFontSize(6.5); doc.setTextColor(150,150,150);
+    doc.text("Preventivo dimostrativo generato con ReporTech – reportech.app", W/2, H-2.5, {align:"center"});
+    // filigrana diagonale disegnata per ultima, sopra tabelle e testi
+    const FIL = "Versione dimostrativa ReporTech", ang = Math.atan2(H, W)*180/Math.PI;
+    let gs = false; try{ if(doc.GState && doc.setGState){ doc.setGState(new doc.GState({opacity:0.13})); gs = true; } }catch(e){ gs = false; }
+    doc.setFont("helvetica","bold"); doc.setFontSize(46); doc.setTextColor(...(gs ? [110,110,110] : [232,232,232]));
+    const lw = doc.getTextWidth(FIL), rad = ang*Math.PI/180;
+    doc.text(FIL, W/2 - lw/2*Math.cos(rad), H/2 + lw/2*Math.sin(rad), {angle:ang});
+    if(gs){ try{ doc.setGState(new doc.GState({opacity:1})); }catch(e){} }
+    doc.setFont("helvetica","normal");
   }
-  try{ doc.save("preventivo-reportech.pdf"); st.className="stato ok"; st.textContent="PDF scaricato."; return true; }
+  try{ doc.save("preventivo-reportech.pdf");
+    pdfScrivi(pdfLeggi()+1); aggiornaQuotaPdf();
+    const r = pdfRestanti();
+    st.className="stato ok"; st.textContent = `PDF scaricato. ${r ? `Ti restano ${r} preventivi PDF dimostrativi su ${PDF_MAX}.` : "Era l'ultimo preventivo PDF dimostrativo."}`; return true; }
   catch(err){ st.className="stato err"; st.textContent="Il download è bloccato in questa pagina. Apri la demo in una nuova scheda."; return false; }
 }
 
-/* ================= EXCEL ================= */
-function scaricaExcel(){
-  const st = $("stato-export");
-  if(!prev.length){ st.className="stato err"; st.textContent="Il preventivo è vuoto."; return false; }
-  const h = datiIntestazione();
-  const aoa = [["PREVENTIVO"+(h.numero?" n. "+h.numero:""), "", "", "", "", "", "", "", "Data", new Date().toLocaleDateString("it-IT")]];
-  if(h.impresa) aoa.push(["Impresa", h.impresa]);
-  if(h.cliente) aoa.push(["Cliente", h.cliente]);
-  if(h.oggetto) aoa.push(["Lavori", h.oggetto]);
-  if(prezzario) aoa.push(["Prezzario", `${prezzario.regione} ${prezzario.edizione||""}`]);
-  aoa.push([]);
-  aoa.push(["N.","Codice","Lavorazione / misura","Q.tà","Lung.","Larg.","H/Peso","Quantità","U.M.","Prezzo unit.","Importo","Codice prezzario","Prezzo prezzario","Note","Fonte"]);
-  const num = s => { const n = numero(s); return isFinite(n) ? n : ""; };
-  let tot = 0, capCorr = null, subCorr = 0, n = 0;
-  const chiudi = ()=>{ if(capCorr!==null) aoa.push(["","","Totale "+(capCorr||"lavorazioni senza capitolo"),"","","","","","","",Math.round(subCorr*100)/100]); };
-  prev.forEach(v=>{
-    if(v.capitolo!==capCorr){ chiudi(); capCorr = v.capitolo; subCorr = 0; aoa.push(["","",(v.capitolo||"Lavorazioni senza capitolo").toUpperCase()]); }
-    n++; const imp = importoVoce(v); tot += imp; subCorr += imp;
-    const rif = rifVoce(v);
-    aoa.push([n, v.codice, v.desc, "", "", "", "", "", "", "", "", codRifVoce(v), rif??"", [v.prezzoFinale==null && inAttesa(v) ? testoAttesa(v) : "", voceVariante(v) ? "Variante scelta: "+testoVariante(v) : "", (v.nota||"").trim(), voceACorpo(v) ? "A corpo: prezzo deciso dall'impresa" : ""].filter(Boolean).join(" · "), fonteVoce(v)]);
-    v.misure.forEach(m=>aoa.push(["", "", "   "+(m.d||""), num(m.q), num(m.l), num(m.w), num(m.h), Math.round(parziale(m)*1000)/1000]));
-    const dacX = v.prezzoFinale==null && inAttesa(v);
-    aoa.push(["", "", "Sommano", "", "", "", "", Math.round(qtaVoce(v)*1000)/1000, v.um, v.prezzoFinale??(dacX ? "da confermare" : ""), dacX ? "" : imp]);
-  });
-  chiudi();
-  const totL = Math.round(tot*100)/100, sgI = sgImporto(totL);
-  aoa.push([], ["","","Totale lavori","","","","","","","",totL], ["","","Spese generali ("+sgDettaglio()+")","","","","","","","",sgI],
-    ["","","Totale preventivo (IVA esclusa)","","","","","","","",Math.round((totL+sgI)*100)/100], ["","",$("ordine-calcolo").textContent.trim()]);
-  const ng = $("note-gen").value.trim(); if(ng) aoa.push([], ["Note", ng]);
-  aoa.push([], ["Preparato con il preventivatore ReporTech"], [`${CONTATTI.sito} · ${CONTATTI.email} · ${CONTATTI.telefoni.join(" · ")}`], [CONTATTI.azienda]);
-  const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws["!cols"] = [{wch:5},{wch:18},{wch:70},{wch:9},{wch:9},{wch:9},{wch:9},{wch:11},{wch:8},{wch:12},{wch:13},{wch:20},{wch:13},{wch:45},{wch:30}];
-  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Preventivo");
-  try{ XLSX.writeFile(wb, "preventivo-reportech.xlsx"); st.className="stato ok"; st.textContent="File Excel scaricato."; return true; }
-  catch(err){ st.className="stato err"; st.textContent="Il download è bloccato in questa pagina. Apri la demo in una nuova scheda."; return false; }
-}
+/* (scarico del preventivo in Excel tolto dalla pagina dimostrativa: solo PDF) */
 
 
 /* ================= VALORI FISSI DELLA DEMO =================
@@ -4827,7 +4878,7 @@ function htmlChat(v){
       <input type="text" id="chat-in-${v.id}" data-f="chat" value="${esc(c.bozza)}" placeholder="Scrivi una domanda o una correzione…" autocomplete="off" ${c.inCorso?"disabled":""}>
       <button type="button" class="btn btn-pieno btn-mini" data-chat="invia" ${c.inCorso?"disabled":""}>Invia</button>
       <button type="button" class="btn btn-contorno btn-mini${c.inCorso?"":" nascosto"}" data-chat="stop">■ Stop</button></div>
-    <div class="chat-nota">La chat non compare nel PDF e nell'Excel. Le modifiche si applicano solo con «Applica».</div>
+    <div class="chat-nota">La chat non compare nel PDF. Le modifiche si applicano solo con «Applica».</div>
   </div></td></tr>`;
 }
 const htmlBtnChat = v => chatDisponibile() ? `<button type="button" class="btn-chat" data-chat="apri" aria-expanded="${!!chatDi(v).aperta}">💬 Chiedi all'IA</button>` : "";
@@ -4876,7 +4927,7 @@ const SPIEGA_TAG = {
   listino:"Listino interno ReporTech: prezzo indicativo di mercato, da personalizzare. Il (?) mostra fonte e intervallo di prezzo.",
   verifica:"Da verificare: il prezzo esce dall'intervallo di mercato indicato dall'IA oltre il 30%, oppure una sola voce pesa più del 70% del totale. Controlla prima di usarlo.",
   nonvalida:"Risposta IA non valida: l'IA ha proposto un codice o un calcolo che la pagina non accetta. La voce resta da abbinare: puoi riprovare o scegliere tu.",
-  chat:"Modificato con l'IA in chat: hai applicato una proposta della chat. La nota compare anche nel PDF e nell'Excel."
+  chat:"Modificato con l'IA in chat: hai applicato una proposta della chat. La nota compare anche nel PDF."
 };
 const LEGENDA_TAG = [["codice",'<span class="tag-regola codice">stesso codice</span>'],["titolo",'<span class="tag-regola titolo">stesso titolo</span>'],["live",'<span class="tag-live">IA dal vivo</span>'],
   ["listino",'<span class="tag-listino">Listino interno ReporTech · prezzo indicativo di mercato</span>'],["verifica",'<span class="nota-verifica-lg">⚠ Da verificare</span>'],
