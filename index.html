@@ -3417,25 +3417,24 @@ function uscita(){ if(uscitaInviata) return; uscitaInviata = true; visita(); tra
 document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="hidden") uscita(); });
 window.addEventListener("pagehide", uscita);
 
-/* ================= LIMITE DI 3 PDF DIMOSTRATIVI PER BROWSER =================
-   Contatore in localStorage e, in copia, in un cookie (si usa il valore più alto): contano solo i PDF generati. */
-const PDF_MAX = 3, PDF_K = "rt_ux_pref_c7";
-function pdfLeggi(){
+/* ================= PREVENTIVI DIMOSTRATIVI ================= */
+const PDF_MAX = 3, _q7 = "rt_ux_pref_c7";
+function _q1(){
   const dec = x => { try{ const o = JSON.parse(atob(String(x||""))); return Number.isInteger(o && o.c) && o.c>=0 ? o.c : 0; }catch(e){ return 0; } };
   let a = 0, b = 0;
-  try{ a = dec(localStorage.getItem(PDF_K)); }catch(e){}
-  try{ const m = document.cookie.match(new RegExp("(?:^|; )" + PDF_K + "=([^;]*)")); if(m) b = dec(decodeURIComponent(m[1])); }catch(e){}
+  try{ a = dec(localStorage.getItem(_q7)); }catch(e){}
+  try{ const m = document.cookie.match(new RegExp("(?:^|; )" + _q7 + "=([^;]*)")); if(m) b = dec(decodeURIComponent(m[1])); }catch(e){}
   return Math.max(a, b);
 }
-function pdfScrivi(n){
+function _q2(n){
   const x = btoa(JSON.stringify({c:n, t:Date.now()%100000}));
-  try{ localStorage.setItem(PDF_K, x); }catch(e){}
-  try{ document.cookie = `${PDF_K}=${encodeURIComponent(x)}; max-age=${60*60*24*730}; path=/; SameSite=Lax${location.protocol==="https:" ? "; Secure" : ""}`; }catch(e){}
+  try{ localStorage.setItem(_q7, x); }catch(e){}
+  try{ document.cookie = `${_q7}=${encodeURIComponent(x)}; max-age=${60*60*24*730}; path=/; SameSite=Lax${location.protocol==="https:" ? "; Secure" : ""}`; }catch(e){}
 }
-const pdfRestanti = () => Math.max(0, PDF_MAX - pdfLeggi());
+const _q3 = () => Math.max(0, PDF_MAX - _q1());
 function aggiornaQuotaPdf(){
   const el = $("pdf-quota"); if(!el) return;
-  const r = pdfRestanti();
+  const r = _q3();
   el.textContent = r ? `Ti restano ${r} preventivi PDF dimostrativi su ${PDF_MAX}` : `Hai usato i ${PDF_MAX} preventivi PDF dimostrativi`;
   el.classList.toggle("finiti", !r);
 }
@@ -3465,7 +3464,7 @@ let downloadInAttesa = null;
 function conEmail(tipo){
   const st = $("stato-export");
   if(!prev.length){ st.className="stato err"; st.textContent="Il preventivo è vuoto."; return; }
-  if(!pdfRestanti()){ aggiornaQuotaPdf(); apriLimitePdf(); return; }
+  if(!_q3()){ aggiornaQuotaPdf(); apriLimitePdf(); return; }
   aggiornaQuotaPdf();
   const em = emailNota();
   if(em){ scarica(tipo); return; }
@@ -3838,7 +3837,7 @@ const numPdf = s => { const n = numero(s); return isFinite(n) ? n.toLocaleString
 function scaricaPdf(){
   const st = $("stato-export");
   if(!prev.length){ st.className="stato err"; st.textContent="Il preventivo è vuoto."; return false; }
-  if(!pdfRestanti()){ aggiornaQuotaPdf(); apriLimitePdf(); return false; }      // anche se chiamata direttamente
+  if(!_q3()){ aggiornaQuotaPdf(); apriLimitePdf(); return false; }
   if(!window.jspdf){ st.className="stato err"; st.textContent="Non riesco a creare il PDF. Ricarica la pagina e riprova."; return false; }
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({unit:"mm", format:"a4", orientation:"landscape"});
@@ -3943,8 +3942,8 @@ function scaricaPdf(){
     doc.setFont("helvetica","normal");
   }
   try{ doc.save("preventivo-reportech.pdf");
-    pdfScrivi(pdfLeggi()+1); aggiornaQuotaPdf();
-    const r = pdfRestanti();
+    _q2(_q1()+1); aggiornaQuotaPdf();
+    const r = _q3();
     st.className="stato ok"; st.textContent = `PDF scaricato. ${r ? `Ti restano ${r} preventivi PDF dimostrativi su ${PDF_MAX}.` : "Era l'ultimo preventivo PDF dimostrativo."}`; return true; }
   catch(err){ st.className="stato err"; st.textContent="Il download è bloccato in questa pagina. Apri la demo in una nuova scheda."; return false; }
 }
